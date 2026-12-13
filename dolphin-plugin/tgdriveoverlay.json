@@ -1,0 +1,7 @@
+{
+    "KPlugin": {
+        "Name": "TG Drive upload marks",
+        "Description": "Marks files in the TG Drive folder as uploaded or still uploading",
+        "License": "MIT"
+    }
+}

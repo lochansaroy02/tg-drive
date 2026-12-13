@@ -1,0 +1,36 @@
+[package]
+name = "tg-drive"
+version = "0.1.0"
+edition = "2024"
+description = "TG Drive: your Telegram drive as a folder on Linux (FUSE), with a tray icon"
+license = "MIT"
+
+[[bin]]
+name = "tg-drive"
+path = "src/main.rs"
+
+[dependencies]
+# Telegram (MTProto) client. sqlite session storage is turned off on purpose: it builds a large
+# C library. We keep the session in a small JSON file instead (src/session.rs).
+grammers-client = { version = "0.12", default-features = false }
+grammers-mtsender = "0.12"
+grammers-session = { version = "0.12", default-features = false, features = ["serde"] }
+# Pure-Rust FUSE: talks to the kernel through fusermount3, no libfuse needed.
+fuser = "0.19"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "signal"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# QR code login drawn in the terminal
+qrcode = { version = "0.15", default-features = false }
+base64 = "0.22"
+# hidden input for the two-step verification password
+rpassword = "7"
+libc = "0.2"
+ksni = "0.3"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
