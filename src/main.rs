@@ -8,6 +8,7 @@
 mod config;
 mod drive;
 mod fs;
+mod heads;
 mod index;
 mod merge;
 mod service;

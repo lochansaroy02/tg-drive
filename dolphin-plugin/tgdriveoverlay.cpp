@@ -1,4 +1,4 @@
-// Dolphin overlay icons for TG Drive: a green check on files already on Telegram, sync arrows on
+// Dolphin overlay icons for TG Drive: a green check on files already on Telegram, an orange sync arrow on
 // files (and folders holding files) still waiting to upload.
 //
 // The drive answers the extended attribute "user.tgdrive.state" with "uploaded" or "pending"
@@ -6,7 +6,6 @@
 // changes, the items Dolphin asked about are checked again and the changed ones are redrawn.
 
 #include <KOverlayIconPlugin>
-#include <KPluginFactory>
 
 #include <QDir>
 #include <QFile>
@@ -23,8 +22,11 @@
 class TgDriveOverlay : public KOverlayIconPlugin
 {
     Q_OBJECT
+    // Dolphin loads overlay plugins with QPluginLoader and casts the instance to
+    // KOverlayIconPlugin, so this is a plain Qt plugin (no KPluginFactory).
+    Q_PLUGIN_METADATA(IID "org.kde.overlayicon.tgdrive" FILE "tgdriveoverlay.json")
 public:
-    TgDriveOverlay(QObject *parent, const QVariantList &)
+    explicit TgDriveOverlay(QObject *parent = nullptr)
         : KOverlayIconPlugin(parent)
     {
         m_cacheDir = QStandardPaths::writableLocation(QStandardPaths::GenericCacheLocation) + QStringLiteral("/tg-drive");
@@ -74,7 +76,7 @@ private:
     static QStringList icons(const QString &state)
     {
         if (state == QLatin1String("pending")) {
-            return {QStringLiteral("emblem-synchronizing-symbolic")};
+            return {QStringLiteral("vcs-update-required")};
         }
         if (state == QLatin1String("uploaded")) {
             return {QStringLiteral("emblem-success")};
@@ -122,7 +124,5 @@ private:
     QFileSystemWatcher m_watcher;
     QTimer m_debounce;
 };
-
-K_PLUGIN_CLASS_WITH_JSON(TgDriveOverlay, "tgdriveoverlay.json")
 
 #include "tgdriveoverlay.moc"

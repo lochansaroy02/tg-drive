@@ -90,6 +90,8 @@ struct SyncState {
 pub struct Drive<R: Remote> {
     pub tree: Mutex<Tree>,
     pub remote: Arc<R>,
+    /// the first 1 MiB of each file, on this disk (src/heads.rs)
+    pub heads: Arc<crate::heads::Heads>,
     data_dir: PathBuf,
     staging_dir: PathBuf,
     next_pending: AtomicU64,
@@ -134,6 +136,7 @@ impl<R: Remote> Drive<R> {
         let d = Arc::new(Drive {
             tree: Mutex::new(tree),
             remote,
+            heads: Arc::new(crate::heads::Heads::new(staging_dir.with_file_name("heads"))),
             data_dir,
             staging_dir,
             next_pending: AtomicU64::new(max_id + 1),
@@ -155,8 +158,46 @@ impl<R: Remote> Drive<R> {
         d
     }
 
+    /// Fetches the first 1 MiB of files that are on Telegram but not in the head cache yet, one
+    /// at a time, and deletes heads no file uses. Stops while files are uploading, so it never
+    /// slows an upload down (reads go before uploads, see tg.rs).
+    async fn fill_heads(self: &Arc<Self>) {
+        let (todo, used) = {
+            let t = self.tree.lock().unwrap();
+            let todo: Vec<Part> = t
+                .nodes()
+                .filter(|n| !n.is_dir && n.pending.is_none() && !n.encrypted())
+                .filter_map(|n| n.parts.first().cloned())
+                .filter(|p| !self.heads.has(p))
+                .collect();
+            (todo, t.used_tags())
+        };
+        let removed = self.heads.prune(&used);
+        let mut got = 0;
+        for p in todo {
+            if self.pending_count() > 0 {
+                break;
+            }
+            if let Ok(b) = self.remote.chunk(&p, 0).await {
+                self.heads.put(&p, &b);
+                got += 1;
+            }
+        }
+        if got > 0 || removed > 0 {
+            (self.log)(format!("Head cache: {got} file start(s) fetched, {removed} removed."));
+        }
+    }
+
     /// Starts the uploader and the index saver. Needs a tokio runtime.
     pub fn start(self: &Arc<Self>) {
+        let me = Arc::clone(self);
+        tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_secs(20)).await;
+            loop {
+                me.fill_heads().await;
+                tokio::time::sleep(Duration::from_secs(300)).await;
+            }
+        });
         let rx = self.upload_rx.lock().unwrap().take();
         if let Some(mut rx) = rx {
             let me = Arc::clone(self);
@@ -303,6 +344,10 @@ impl<R: Remote> Drive<R> {
                 me.queue_upload(id);
             });
             return;
+        }
+        // keep each part's first 1 MiB from the local copy (unused heads are pruned later)
+        for (i, p) in parts.iter().enumerate() {
+            self.heads.put_from_file(p, &pend.staging, i as u64 * PART_SIZE);
         }
         let done = self.tree.lock().unwrap().finish_upload(id, pend.version, parts.clone());
         match done {

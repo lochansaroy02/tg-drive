@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="TG Drive logo">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3BB4F2"/>
+      <stop offset="1" stop-color="#1E88D6"/>
+    </linearGradient>
+  </defs>
+  <!-- folder -->
+  <path d="M14 30a8 8 0 0 1 8-8h26l10 10h48a8 8 0 0 1 8 8v58a8 8 0 0 1-8 8H22a8 8 0 0 1-8-8z" fill="url(#bg)"/>
+  <path d="M14 44h100v54a8 8 0 0 1-8 8H22a8 8 0 0 1-8-8z" fill="#ffffff" opacity="0.12"/>
+  <!-- cloud -->
+  <path d="M44 92h42a14 14 0 0 0 1-28 19 19 0 0 0-36-3 13 13 0 0 0-7 31z" fill="#ffffff"/>
+  <!-- upload arrow -->
+  <path d="M65 87V70m-8 8 8-8 8 8" fill="none" stroke="#1E88D6" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

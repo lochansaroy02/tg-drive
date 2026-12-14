@@ -323,6 +323,11 @@ impl Tree {
 
     // ---------------- reading ----------------
 
+    /// Every file and folder, in no particular order.
+    pub fn nodes(&self) -> impl Iterator<Item = &Node> {
+        self.nodes.values()
+    }
+
     pub fn get(&self, ino: u64) -> Option<&Node> {
         self.nodes.get(&ino)
     }

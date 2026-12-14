@@ -208,6 +208,8 @@ fn write_rename_overwrite_delete() {
     assert_eq!(std::fs::read(env.p("Docs/new.bin")).unwrap(), big);
     wait_uploaded(&d);
     assert_eq!(std::fs::read_dir(env.base.join("staging")).unwrap().count(), 0, "staging cleaned after upload");
+    let head = std::fs::read_dir(env.base.join("heads")).unwrap().flatten().find_map(|e| std::fs::read(e.path()).ok().filter(|b| b.len() == 1024 * 1024));
+    assert_eq!(head.as_deref(), Some(&big[..1024 * 1024]), "first 1 MiB kept from the upload");
     let up = fake.uploads.load(Ordering::Relaxed);
     env.sync(&d);
     let idx = fake.index_json();

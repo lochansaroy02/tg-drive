@@ -43,13 +43,14 @@ struct ChunkCache {
 /// Reads uploaded files from Telegram, chunk by chunk, with a cache and read-ahead.
 pub struct Reader<R: Remote> {
     remote: Arc<R>,
+    heads: Arc<crate::heads::Heads>,
     cache: Mutex<ChunkCache>,
     sem: Semaphore,
 }
 
 impl<R: Remote> Reader<R> {
-    pub fn new(remote: Arc<R>) -> Arc<Self> {
-        Arc::new(Reader { remote, cache: Mutex::new(ChunkCache { map: HashMap::new(), order: VecDeque::new() }), sem: Semaphore::new(PARALLEL) })
+    pub fn new(remote: Arc<R>, heads: Arc<crate::heads::Heads>) -> Arc<Self> {
+        Arc::new(Reader { remote, heads, cache: Mutex::new(ChunkCache { map: HashMap::new(), order: VecDeque::new() }), sem: Semaphore::new(PARALLEL) })
     }
 
     /// One chunk, from the cache or downloaded once even if many readers ask at the same time.
@@ -73,8 +74,16 @@ impl<R: Remote> Reader<R> {
         };
         let r = cell
             .get_or_try_init(|| async {
+                // the first chunk of a file is kept on disk (file type checks, thumbnails)
+                if idx == 0 && let Some(b) = self.heads.get(part) {
+                    return Ok(Arc::new(b));
+                }
                 let _permit = self.sem.acquire().await.map_err(|e| e.to_string())?;
-                self.remote.chunk(part, idx).await.map(Arc::new)
+                let b = self.remote.chunk(part, idx).await?;
+                if idx == 0 {
+                    self.heads.put(part, &b);
+                }
+                Ok(Arc::new(b))
             })
             .await
             .cloned();
@@ -220,7 +229,7 @@ impl<R: Remote> DriveFs<R> {
     pub fn new(drive: Arc<Drive<R>>, rt: tokio::runtime::Handle) -> Self {
         // SAFETY: getuid/getgid have no preconditions and cannot fail.
         let (uid, gid) = unsafe { (libc::getuid(), libc::getgid()) };
-        let reader = Reader::new(Arc::clone(&drive.remote));
+        let reader = Reader::new(Arc::clone(&drive.remote), Arc::clone(&drive.heads));
         let handles = Arc::new(Handles { drive: Arc::clone(&drive), map: Mutex::new(HashMap::new()), next: AtomicU64::new(1) });
         DriveFs { drive, reader, handles, rt, uid, gid }
     }
